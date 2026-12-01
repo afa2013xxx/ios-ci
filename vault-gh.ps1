@@ -1,9 +1,10 @@
 # 从 gh-bridge 保险库取凭证执行 GitHub 操作。
 # 凭证只在本进程内存里出现，绝不打印、绝不写进 .git/config。
 param(
-    [ValidateSet('status', 'create', 'push', 'runs')]
+    [ValidateSet('status', 'create', 'push', 'runs', 'jobs')]
     [string]$Action = 'status',
     [string]$Repo = 'ios-ci',
+    [long]$RunId = 0,
     [string]$Dir = 'H:\新建文件夹 (32)\新建文件夹\ios-ci'
 )
 
@@ -73,12 +74,26 @@ switch ($Action) {
 
     'runs' {
         Start-Sleep -Seconds 5
-        $r = Invoke-RestMethod "https://api.github.com/repos/$owner/$Repo/actions/runs?per_page=3" -Headers $h
+        $r = Invoke-RestMethod "https://api.github.com/repos/$owner/$Repo/actions/runs?per_page=5" -Headers $h
         if ($r.total_count -eq 0) { '还没有运行记录' }
         else {
             $r.workflow_runs | ForEach-Object {
-                "[{0}] {1}  {2}  {3}" -f $_.id, $_.status, $_.conclusion, $_.head_sha.Substring(0, 7)
+                "[{0}] {1}  {2}  {3}  {4}" -f $_.id, $_.name, $_.status, $_.conclusion, $_.head_sha.Substring(0, 7)
             }
+        }
+    }
+
+    'jobs' {
+        $rid = $RunId
+        if (-not $rid) {
+            $rr = Invoke-RestMethod "https://api.github.com/repos/$owner/$Repo/actions/runs?per_page=1" -Headers $h
+            $rid = $rr.workflow_runs[0].id
+        }
+        "run = $rid"
+        $j = Invoke-RestMethod "https://api.github.com/repos/$owner/$Repo/actions/runs/$rid/jobs" -Headers $h
+        foreach ($job in $j.jobs) {
+            "job: $($job.name)  status=$($job.status)  conclusion=$($job.conclusion)  runner=$($job.runner_name)"
+            foreach ($s in $job.steps) { "   - $($s.number). $($s.name)  => $($s.conclusion)" }
         }
     }
 }

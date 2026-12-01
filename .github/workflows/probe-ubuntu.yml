@@ -1,0 +1,9 @@
+name: probe-ubuntu
+on:
+  workflow_dispatch:
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "hello from ubuntu"
+      - run: uname -a
