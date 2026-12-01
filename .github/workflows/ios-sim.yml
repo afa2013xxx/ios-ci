@@ -1,0 +1,49 @@
+name: ios-sim
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project DemoApp.xcodeproj -scheme DemoApp \
+            -sdk iphonesimulator -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Boot simulator and screenshot
+        run: |
+          xcrun simctl list devices available | head -40
+          xcrun simctl boot "iPhone 15" || true
+          xcrun simctl bootstatus "iPhone 15" -b
+          APP=$(find build -name "DemoApp.app" -maxdepth 8 | head -1)
+          echo "APP=$APP"
+          xcrun simctl install booted "$APP"
+          xcrun simctl launch booted com.demo.DemoApp || true
+          sleep 6
+          xcrun simctl io booted screenshot shot.png
+          ls -la shot.png
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-output
+          path: |
+            shot.png
+            build/Build/Products/Debug-iphonesimulator/*.app
+          if-no-files-found: warn
