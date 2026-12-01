@@ -1,7 +1,7 @@
 name: probe
 on: push
 jobs:
-  m13:
-    runs-on: macos-13
+  m15:
+    runs-on: macos-15
     steps:
       - run: uname -a
